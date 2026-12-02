@@ -1,0 +1,52 @@
+* Emacs Termux Builder
+
+The android version of Emacs is great, but Android does not share the common pattern of a large shared ~/bin~ directory that exists on most Linux or Unix like environments. Generally speaking while there is an Android base terminal app available in developer mode there's basically no programs available. No git, no grep and so on.
+
+As such programs Emacs commonly uses are not readily available. Android also operates with a sandboxing model isolating each application from each other. You can read details [[https://source.android.com/docs/security/app-sandbox][here]] but in short if you have a terminal application and in its file space it has the git binary. By default Emacs can not see it even if you as a user see both Emacs and Terminal. The only way around this is if the app developer signs the apps with the same keys.
+
+This project implements a way around this. To start I'd suggest reading these two blog posts, one my one and one not.
+
+- [[https://kristofferbalintona.me/articles/surprisingly-emacs-on-android-is-pretty-good/][Not Me]]
+- [[https://gsilvers.github.io/me/posts/20250921-emacs-on-android.html][Me]]
+
+These articles go over manually signing two apps. This repository basically is just an automation for that. There are two shell scripts, to build each of these apps. Termux and Emacs and sign them as required. There is then a GitHub action in this repository that allows for running those scripts and hosting their APKs. In short each GitHub release for this repository will publish an artifact containing a ~termux.apk~ and an ~emacs.apk~ for a given version of each. You can then install them on an android device.
+
+** Termux
+
+Termux is a combination of a terminal emulator and a small Linux vm including a package manager. You can use it to ~pkg install xyz~ to get applications. You can use it to install all of your normal terminal apps like git and rg. You can even use it to run Xwindows but that's really out of scope here. Termux's code is [[https://github.com/termux][here]]. This repo uses the key that GNU and Emacs provide to sign the Termux APK.
+
+** Emacs App
+
+Since Emacs 30 there is an included android app. The source code is [[https://savannah.gnu.org/git/?group=emacs][here]] but this repo uses the GitHub mirror. There's nothing special here we're just really following the build process on Emacs's page. We're using the signing key GNU Emacs uses.
+
+** Installing on your device
+
+The [[https://obtainium.imranr.dev][Obtainium]] Project allows Android users to treat source repositories as an app update source provided they publish APKs. Simply add two items in Obtainium one for Termux and one for Emacs. Install Termux first.
+
+| App    | Source URL                          | "Filter APKs by regular expression" |
+|--------|-------------------------------------|-------------------------------------|
+| Termux | `https://github.com/<you>/emacs-termux-builder` | `^termux-app_.*\.apk$`  |
+| Emacs  | `https://github.com/<you>/emacs-termux-builder` | `^emacs-.*\.apk$`       |
+
+Once installed insure somewhere in your emacs config you put Termux's path on your Path.
+
+#+begin_src elisp
+  (setenv "PATH" (format "%s:%s" "/data/data/com.termux/files/usr/bin"
+  		       (getenv "PATH")))
+#+end_src
+
+** Future Plans
+
+Right now this repo simply packages those apps. That's it. It also has a ton of LLM slop because I had no idea how to do this. I'm slowly combing that down to a sane state where any human can understand the shell scripts that do this today.
+
+After this I think there's a few opportunities to make this better:
+
+- Package Fonts. Android fonts are weird and we could include a selection of ttf fonts with the Emacs apk so users can just have them.
+- Package Binaries. Termux does not have every binary ever and invoking a binary from Termux can be slow. I'd like to look at packaging some statically linked binaries with the Emacs APK and see if that's useful.
+
+** Contributing
+
+Fork and submit a PR or open an issue. 
+
+
+#  LocalWords:  Termux sandboxing APKs Termux's repo Obtainium
