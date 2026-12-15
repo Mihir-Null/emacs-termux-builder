@@ -24,7 +24,7 @@ export KEY_PASS=${KEY_PASS:-$KEYSTORE_PASS}
 mkdir -p "$out"
 shopt -s nullglob
 apks=("$in"/*.apk)
-[ ${#apks[@]} -gt 0 ] || { echo "No APKs in $in" >&2; exit 1; }
+[ ${#apks[@]} -eq 2 ] || { echo "Expected two APKs in $in" >&2; exit 1; }
 
 certs=()
 for apk in "${apks[@]}"; do
@@ -37,6 +37,7 @@ for apk in "${apks[@]}"; do
   rm -f "$out/$name.idsig"
   cert=$("$APKSIGNER" verify --print-certs "$out/$name" \
            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+  [[ $cert =~ ^[[:xdigit:]]{64}$ ]] || { echo "Invalid signer digest" >&2; exit 1; }
   echo "$name: $cert"
   certs+=("$cert")
 done

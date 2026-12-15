@@ -225,6 +225,18 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" >/dev/null
 
+      - name: Align and validate both ARM64 APKs
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/$BUILD_TOOLS:$PATH"
+          mkdir aligned
+          for apk in unsigned/*.apk; do
+            target="aligned/$(basename "$apk")"
+            zipalign -P 16 -f 4 "$apk" "$target"
+            zipalign -c -P 16 4 "$target"
+          done
+          python3 scripts/check-apks.py aligned
+
       # Sign with the key that ships in the Emacs source tree, the same
       # one the SourceForge Termux builds of Emacs use, so installs of
       # those (or of upstream Termux re-signed with it) upgrade in place.
@@ -241,7 +253,7 @@ jobs:
           KEY_ALIAS: Emacs keystore
         run: |
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" \
-            scripts/sign-apks.sh unsigned signed
+            scripts/sign-apks.sh aligned signed
           (cd signed && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
 
       - name: Write release notes
