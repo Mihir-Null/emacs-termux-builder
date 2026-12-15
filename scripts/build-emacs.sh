@@ -5,7 +5,7 @@
 #
 # Environment:
 #   ANDROID_HOME        Android SDK root (required)
-#   ANDROID_NDK_HOME    Android NDK root (required, r27 or later)
+#   ANDROID_NDK_HOME    Android NDK root (required, r28 or later)
 #   ANDROID_API         android.jar API level (default 36)
 #   BUILD_TOOLS         build-tools version (default 36.0.0)
 #   MIN_SDK             minimum Android API level (default 29)

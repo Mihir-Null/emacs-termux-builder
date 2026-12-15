@@ -36,7 +36,7 @@ permissions:
 env:
   ANDROID_API: "36"
   BUILD_TOOLS: "36.0.0"
-  EMACS_NDK: "27.2.12479018"
+  ANDROID_BUILD_NDK: "28.2.13676358"
   MIN_SDK: "29"
 
 jobs:
@@ -122,8 +122,8 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-$ANDROID_API" "build-tools;$BUILD_TOOLS" "ndk;$EMACS_NDK" >/dev/null
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$EMACS_NDK" >> "$GITHUB_ENV"
+            "platforms;android-$ANDROID_API" "build-tools;$BUILD_TOOLS" "ndk;$ANDROID_BUILD_NDK" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_BUILD_NDK" >> "$GITHUB_ENV"
 
       - name: Check out Emacs
         run: |
@@ -179,13 +179,12 @@ jobs:
       - name: Install Android SDK components
         working-directory: termux-src
         run: |
-          ndk=$(sed -n 's/^ndkVersion=//p' gradle.properties)
           compile_sdk=$(sed -n 's/^compileSdkVersion=//p' gradle.properties)
           # sdkmanager itself needs JDK 17.
           export JAVA_HOME=$JAVA_HOME_17_X64
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;$ndk" "platforms;android-$compile_sdk" >/dev/null
+            "ndk;$ANDROID_BUILD_NDK" "platforms;android-$compile_sdk" >/dev/null
 
       - uses: actions/cache@v6
         with:
@@ -195,6 +194,8 @@ jobs:
           key: gradle-${{ needs.resolve.outputs.termux_tag }}
 
       - name: Build Termux
+        env:
+          JITPACK_NDK_VERSION: ${{ env.ANDROID_BUILD_NDK }}
         run: |
           tag="${{ needs.resolve.outputs.termux_tag }}"
           scripts/build-termux.sh termux-src out "${tag}+emacs-termux-builder"
