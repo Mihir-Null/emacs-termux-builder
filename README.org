@@ -21,26 +21,27 @@ Since Emacs 30 there is an included android app. The source code is [[https://sa
 
 ** Private signing setup
 
-Run once in Bash on a trusted computer with a JDK and authenticated GitHub CLI.
-Use the same strong password at both prompts. Keep an encrypted backup of the
-key and password. Future updates need the original key. Never commit either.
+After merging, run this from an updated checkout on a trusted computer
+with Bash, OpenSSL, a JDK and GitHub CLI authenticated as a repository
+administrator. Enable Actions in the fork first.
 
 #+begin_src bash
-(
-  set -euo pipefail
-  umask 077
-  repo=Mihir-Null/emacs-termux-builder
-  key="$HOME/.local/share/emacs-termux/paired.p12"
-  mkdir -p "$(dirname "$key")"
-  if [[ -e "$key" ]]; then echo "Existing key at $key, stopping"; exit 1; fi
-  keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias paired \
-    -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Emacs Termux"
-  base64 < "$key" | tr -d '\n' | gh secret set APK_KEYSTORE_BASE64 -R "$repo"
-  gh secret set APK_KEYSTORE_PASSWORD -R "$repo"
-)
+bash scripts/setup-signing.sh
 #+end_src
 
-Run Build Emacs + Termux with publish disabled first. Blank tags select the
+The script generates a random password and one private key, uploads both
+as Actions secrets, and starts a test build with publishing disabled.
+Keep an encrypted backup of =~/.local/share/emacs-termux/= including both
+files. Anyone who has both can sign updates. Never commit them.
+Reruns preserve existing secrets and request another test build.
+If only the password uploaded during first setup, verify the local backup
+and upload the matching key with the following command before retrying.
+
+#+begin_src bash
+base64 < ~/.local/share/emacs-termux/paired.p12 | tr -d '\n' | gh secret set APK_KEYSTORE_BASE64 -R Mihir-Null/emacs-termux-builder
+#+end_src
+
+Blank tags select the
 latest stable releases. Both builds request NDK r28c. Packaging checks the
 manifests, ARM64 libraries, 16 KiB alignment and matching signatures.
 These checks exclude tools installed later by Termux.
