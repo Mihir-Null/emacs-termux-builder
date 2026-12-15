@@ -23,8 +23,16 @@ def check(apk, expected):
         if not libraries:
             raise SystemExit(f"{apk}: no native libraries")
         lib = Path(tmp) / "library.so"
+        checked = 0
         for name in libraries:
-            lib.write_bytes(archive.read(name))
+            data = archive.read(name)
+            # Emacs packages rcs2log as a .so so Android extracts the script.
+            if (expected == "org.gnu.emacs" and name == "lib/arm64-v8a/librcs2log.so"
+                    and data.startswith(b"#! /system/bin/sh\n")):
+                continue
+            if not data.startswith(b"\x7fELF"):
+                raise SystemExit(f"{apk}: unexpected non-ELF file {name}")
+            lib.write_bytes(data)
             report = subprocess.check_output(
                 ["readelf", "-Whl", str(lib)], text=True)
             loads = [int(line.split()[-1], 0) for line in report.splitlines()
@@ -32,7 +40,10 @@ def check(apk, expected):
             if (not name.startswith("lib/arm64-v8a/") or "AArch64" not in report
                     or not loads or min(loads) < 16384):
                 raise SystemExit(f"{apk}: check ARM64 and 16 KiB LOAD alignment for {name}")
-        print(f"{expected}: checked {len(libraries)} native libraries")
+            checked += 1
+        if not checked:
+            raise SystemExit(f"{apk}: no native binaries")
+        print(f"{expected}: checked {checked} native libraries")
 
 
 if __name__ == "__main__":
