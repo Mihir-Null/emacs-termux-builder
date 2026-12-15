@@ -71,6 +71,8 @@ jobs:
           if [ -z "$TERMUX_TAG" ]; then
             TERMUX_TAG=$(gh api repos/termux/termux-app/releases/latest -q .tag_name)
           fi
+          [[ "$EMACS_TAG" =~ ^emacs-[0-9][a-zA-Z0-9._-]*$ ]]
+          [[ "$TERMUX_TAG" =~ ^v[0-9][a-zA-Z0-9._-]*$ ]]
           emacs_commit=$(git ls-remote "$emacs_repo" "refs/tags/$EMACS_TAG^{}" "refs/tags/$EMACS_TAG" \
             | sort -k2 -r | head -1 | cut -f1)
           termux_commit=$(git ls-remote https://github.com/termux/termux-app "refs/tags/$TERMUX_TAG^{}" "refs/tags/$TERMUX_TAG" \
@@ -213,6 +215,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
@@ -237,21 +241,20 @@ jobs:
           done
           python3 scripts/check-apks.py aligned
 
-      # Sign with the key that ships in the Emacs source tree, the same
-      # one the SourceForge Termux builds of Emacs use, so installs of
-      # those (or of upstream Termux re-signed with it) upgrade in place.
-      # Its password is public: it's in java/Makefile.in.
-      - name: Fetch emacs.keystore
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/emacs.keystore" \
-            "https://raw.githubusercontent.com/emacs-mirror/emacs/${{ needs.resolve.outputs.emacs_commit }}/java/emacs.keystore"
-
-      - name: Sign APKs
+      - name: Sign with the private paired key
         env:
-          KEYSTORE: ${{ runner.temp }}/emacs.keystore
-          KEYSTORE_PASS: emacs1
-          KEY_ALIAS: Emacs keystore
+          KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: paired
         run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Set APK_KEYSTORE_BASE64 per README.org}"
+          : "${KEYSTORE_PASS:?Set APK_KEYSTORE_PASSWORD per README.org}"
+          umask 077
+          export KEYSTORE="$(mktemp "$RUNNER_TEMP/paired.XXXXXXXX")"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+          unset KEYSTORE_B64
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" \
             scripts/sign-apks.sh aligned signed
           (cd signed && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
@@ -266,7 +269,7 @@ jobs:
           set -euo pipefail
           cert=$(cat signed/.signing-cert-sha256)
           {
-            echo "Emacs **$EMACS_TAG** (arm64, shared user ID \`com.termux\`) and Termux **$TERMUX_TAG** (arm64, apt-android-7), both signed with Emacs's \`emacs.keystore\`."
+            echo "Emacs **$EMACS_TAG** (arm64, shared user ID \`com.termux\`) and Termux **$TERMUX_TAG** (arm64, apt-android-7), both signed with the private paired key."
             echo
             echo "Install Termux first, then Emacs."
             echo
@@ -278,7 +281,7 @@ jobs:
             awk 'NF { printf "  - %s (sha256 `%s`)\n", ($3 ? "[`" $2 "`](" $3 ")" : "`" $2 "`"), $1 }' ports.sha256
             echo
             echo "### Signing"
-            echo "Certificate SHA-256: \`$cert\` (\`emacs.keystore\` from the Emacs source tree, the same key the SourceForge Termux builds of Emacs use)."
+            echo "Certificate SHA-256: \`$cert\`."
             echo
             echo "### Checksums"
             echo '```'

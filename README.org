@@ -13,13 +13,46 @@ These articles go over manually signing two apps. This repository basically is j
 
 ** Termux
 
-Termux is a combination of a terminal emulator and a small Linux vm including a package manager. You can use it to ~pkg install xyz~ to get applications. You can use it to install all of your normal terminal apps like git and rg. You can even use it to run Xwindows but that's really out of scope here. Termux's code is [[https://github.com/termux][here]]. This repo uses the key that GNU and Emacs provide to sign the Termux APK.
+Termux is a combination of a terminal emulator and a small Linux vm including a package manager. You can use it to ~pkg install xyz~ to get applications. You can use it to install all of your normal terminal apps like git and rg. You can even use it to run Xwindows but that's really out of scope here. Termux's code is [[https://github.com/termux][here]].
 
 ** Emacs App
 
-Since Emacs 30 there is an included android app. The source code is [[https://savannah.gnu.org/git/?group=emacs][here]] but this repo uses the GitHub mirror. There's nothing special here we're just really following the build process on Emacs's page. We're using the signing key GNU Emacs uses.
+Since Emacs 30 there is an included android app. The source code is [[https://savannah.gnu.org/git/?group=emacs][here]] but this repo uses the GitHub mirror. There's nothing special here we're just really following the build process on Emacs's page.
+
+** Private signing setup
+
+Run once in Bash on a trusted computer with a JDK and authenticated GitHub CLI.
+Use the same strong password at both prompts. Keep an encrypted backup of the
+key and password. Future updates need the original key. Never commit either.
+
+#+begin_src bash
+(
+  set -euo pipefail
+  umask 077
+  repo=Mihir-Null/emacs-termux-builder
+  key="$HOME/.local/share/emacs-termux/paired.p12"
+  mkdir -p "$(dirname "$key")"
+  if [[ -e "$key" ]]; then echo "Existing key at $key, stopping"; exit 1; fi
+  keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias paired \
+    -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Emacs Termux"
+  base64 < "$key" | tr -d '\n' | gh secret set APK_KEYSTORE_BASE64 -R "$repo"
+  gh secret set APK_KEYSTORE_PASSWORD -R "$repo"
+)
+#+end_src
+
+Run Build Emacs + Termux with publish disabled first. Blank tags select the
+latest stable releases. Both builds request NDK r28c. Packaging checks the
+manifests, ARM64 libraries, 16 KiB alignment and matching signatures.
+These checks exclude tools installed later by Termux.
 
 ** Installing on your device
+
+Back up both apps before migrating. Android cannot update apps signed by
+another key in place. Remove incompatible installs and Termux plugins only
+after verifying backups. Plugins sharing the UID also need the paired key.
+Install Termux, launch it to finish bootstrap, then install Emacs.
+In Emacs evaluate =(shell-command-to-string "/data/data/com.termux/files/usr/bin/bash --version")=
+to confirm that it can run a Termux executable.
 
 The [[https://obtainium.imranr.dev][Obtainium]] Project allows Android users to treat source repositories as an app update source provided they publish APKs. Simply add two items in Obtainium one for Termux and one for Emacs. Install Termux first.
 
